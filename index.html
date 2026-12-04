@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Statmap Analyzer</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#18202f;--mu:#6b7488;--bd:#e1e6f0;--ac:#2456d6;--g:30,160,90;--r:215,60,60;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#192032;--tx:#e8ecf5;--mu:#98a2b8;--bd:#2a3350;--ac:#6b93ff;--g:60,200,120;--r:240,90,90}}
+:root[data-theme="dark"]{--bg:#0f1420;--card:#192032;--tx:#e8ecf5;--mu:#98a2b8;--bd:#2a3350;--ac:#6b93ff;--g:60,200,120;--r:240,90,90}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(135deg,#12307a,#2456d6);color:#fff;border-radius:16px;padding:20px}
+.hero small{letter-spacing:.1em;opacity:.8;font-weight:700}.hero h1{margin:4px 0 6px;font-size:26px}.hero p{margin:0;opacity:.9;max-width:720px}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:14px;margin-top:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}
+textarea{width:100%;height:210px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px;resize:vertical}
+button,select,input{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:7px 12px;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+label{display:block;font-size:12px;color:var(--mu);margin-top:8px}
+select,input[type=number]{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.k span{font-size:11px;color:var(--mu)}.k b{display:block;font-size:22px}.k i{font-style:normal;font-size:11px;color:var(--mu)}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-size:11px;color:var(--mu);text-transform:uppercase}
+.hm td{text-align:center;border:2px solid var(--card);border-radius:6px;min-width:84px}
+.hm td small{display:block;font-size:10px;color:var(--mu)}
+.pos{color:rgb(var(--g))}.neg{color:rgb(var(--r))}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);color:var(--mu)}
+.note{font-size:12px;color:var(--mu);margin-top:6px}
+svg text{fill:var(--mu);font-size:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="hero"><small>CASE STUDY · STATMAP</small><h1>Statmap Analyzer</h1>
+ <p>Dán danh sách case study (nhóm điều kiện + kết quả R) để tính xác suất thắng, kỳ vọng, khoảng tin cậy và bản đồ nhiệt theo từng cặp điều kiện. Chạy hoàn toàn offline.</p></div>
+ <div class="grid">
+  <div>
+   <div class="card"><h2>1. Nhập dữ liệu</h2>
+    <div class="note" style="margin:0 0 6px">Mỗi dòng: <code>tag1, tag2, R</code> (hoặc <code>tag, R</code> hoặc chỉ <code>R</code>). R dương là thắng, R âm là thua.</div>
+    <textarea id="inp" spellcheck="false"></textarea>
+    <div class="row"><button class="p" id="go">Phân tích</button><button id="ex">Nạp ví dụ</button><button id="clr">Xóa</button></div></div>
+   <div class="card"><h2>2. Tùy chọn</h2>
+    <label>Chỉ số hiển thị trên statmap</label>
+    <select id="metric"><option value="wr">Tỷ lệ thắng</option><option value="exp">Kỳ vọng (R/lệnh)</option><option value="pf">Profit factor</option></select>
+    <label>Số mẫu tối thiểu mỗi ô</label><input type="number" id="minn" value="5" min="1">
+    <label>Tên trục dọc / trục ngang</label>
+    <div class="row" style="margin:0"><input id="n1" value="Điều kiện A" style="flex:1;min-width:0;padding:6px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"><input id="n2" value="Điều kiện B" style="flex:1;min-width:0;padding:6px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)"></div>
+   </div>
+  </div>
+  <div id="out"></div>
+ </div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var EX=(function(){var a=["Breakout","Pullback","Reversal"],b=["Phiên Á","Phiên Âu","Phiên Mỹ"],pw={"Breakout":[.55,.5,.62],"Pullback":[.5,.58,.45],"Reversal":[.32,.38,.3]},o=[],s=7;function rnd(){s=(s*9301+49297)%233280;return s/233280}
+for(var i=0;i<90;i++){var x=a[Math.floor(rnd()*3)],y=Math.floor(rnd()*3),w=rnd()<pw[x][y],r=w?+(1+rnd()*2).toFixed(1):-1;o.push(x+", "+b[y]+", "+r)}return o.join("\n")})();
+function parse(t){var rows=[];t.split(/\r?\n/).forEach(function(l){l=l.trim();if(!l)return;var f=l.split(/[,;\t]+/).map(function(x){return x.trim()}).filter(function(x){return x!==""});var r=parseFloat(f[f.length-1]);if(!isFinite(r)||f.length===0)return;var a=f.length>=2?f[0]:"Tất cả",b=f.length>=3?f[1]:"Tất cả";rows.push({a:a,b:b,r:r})});return rows}
+function st(rs){var n=rs.length;if(!n)return null;var w=rs.filter(function(x){return x>0}),l=rs.filter(function(x){return x<=0}),sum=rs.reduce(function(a,b){return a+b},0),m=sum/n,gw=w.reduce(function(a,b){return a+b},0),gl=-l.reduce(function(a,b){return a+b},0);
+var sd=n>1?Math.sqrt(rs.reduce(function(a,b){return a+(b-m)*(b-m)},0)/(n-1)):0,p=w.length/n,z=1.96,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;
+var ls=0,mx=0;rs.forEach(function(x){if(x<=0){ls++;mx=Math.max(mx,ls)}else ls=0});
+var eq=0,pk=0,dd=0;rs.forEach(function(x){eq+=x;pk=Math.max(pk,eq);dd=Math.max(dd,pk-eq)});
+return{n:n,wr:p,lo:c-h,hi:c+h,aw:w.length?gw/w.length:0,al:l.length?-gl/l.length:0,exp:m,se:sd/Math.sqrt(n),pf:gl>0?gw/gl:(gw>0?Infinity:0),mls:mx,dd:dd,sum:sum}}
+var pc=function(x){return(x*100).toFixed(1)+"%"},f2=function(x){return isFinite(x)?x.toFixed(2):"∞"};
+function val(s,k){return k==="wr"?s.wr:k==="exp"?s.exp:s.pf}
+function fmt(s,k){return k==="wr"?pc(s.wr):k==="exp"?(s.exp>=0?"+":"")+f2(s.exp)+"R":f2(s.pf)}
+function bg(s,k,base){var v,sc;if(k==="wr"){v=s.wr-base.wr;sc=.25}else if(k==="exp"){v=s.exp-0;sc=1}else{v=(isFinite(s.pf)?Math.min(s.pf,4):4)-1;sc=1.5}
+var t=Math.min(1,Math.abs(v)/sc);return"rgba(var(--"+(v>=0?"g":"r")+"),"+(.12+t*.55)+")"}
+function uniq(a){return a.filter(function(x,i){return a.indexOf(x)===i})}
+function spark(rs){var W=640,H=150,P=24,e=0,pts=[0];rs.forEach(function(x){e+=x;pts.push(e)});var mn=Math.min.apply(null,pts),mx=Math.max.apply(null,pts);if(mx===mn)mx=mn+1;
+var xs=function(i){return P+i*(W-P-6)/(pts.length-1||1)},ys=function(v){return H-14-(v-mn)*(H-26)/(mx-mn)};
+var d=pts.map(function(v,i){return(i?"L":"M")+xs(i).toFixed(1)+" "+ys(v).toFixed(1)}).join(" ");
+var zero=ys(0);return'<svg viewBox="0 0 '+W+" "+H+'" width="100%"><line x1="'+P+'" x2="'+(W-6)+'" y1="'+zero+'" y2="'+zero+'" stroke="currentColor" opacity=".2" stroke-dasharray="3"/><path d="'+d+'" fill="none" stroke="var(--ac)" stroke-width="2"/><text x="2" y="'+(ys(mx)+4)+'">'+mx.toFixed(0)+'R</text><text x="2" y="'+(ys(mn)+4)+'">'+mn.toFixed(0)+'R</text></svg>'}
+function run(){
+ var rows=parse($("inp").value),o=$("out");if(!rows.length){o.innerHTML='<div class="card">Chưa có dữ liệu hợp lệ. Bấm “Nạp ví dụ” để thử.</div>';return}
+ var k=$("metric").value,minn=+$("minn").value||1,n1=$("n1").value,n2=$("n2").value;
+ var all=st(rows.map(function(r){return r.r})),A=uniq(rows.map(function(r){return r.a})),B=uniq(rows.map(function(r){return r.b}));
+ var h='<div class="kpis">';
+ [["Số case",all.n,"lệnh"],["Tỷ lệ thắng",pc(all.wr),"CI95: "+pc(Math.max(0,all.lo))+" – "+pc(Math.min(1,all.hi))],["Kỳ vọng",(all.exp>=0?"+":"")+f2(all.exp)+"R","±"+f2(1.96*all.se)+" (CI95)"],["Profit factor",f2(all.pf),"TB thắng "+f2(all.aw)+"R · thua "+f2(all.al)+"R"],["Chuỗi thua dài nhất",all.mls,"Max DD "+f2(all.dd)+"R"]].forEach(function(c){h+='<div class="k"><span>'+c[0]+'</span><b>'+c[1]+'</b><i>'+c[2]+'</i></div>'});
+ h+='</div><div class="card"><h2>Đường vốn (cộng dồn R)</h2>'+spark(rows.map(function(r){return r.r}))+'</div>';
+ h+='<div class="card sc"><h2>Statmap: '+n1+' × '+n2+'</h2><table class="hm"><tr><th>'+n1+'</th>';
+ B.forEach(function(b){h+='<th style="text-align:center">'+b+'</th>'});h+='<th>Tổng</th></tr>';
+ A.forEach(function(a){h+='<tr><td><b>'+a+'</b></td>';
+  B.forEach(function(b){var s=st(rows.filter(function(r){return r.a===a&&r.b===b}).map(function(r){return r.r}));
+   if(!s)h+='<td style="color:var(--mu)">–</td>';else if(s.n<minn)h+='<td style="color:var(--mu)">n='+s.n+'<small>mẫu ít</small></td>';else h+='<td style="background:'+bg(s,k,all)+'"><b>'+fmt(s,k)+'</b><small>n='+s.n+'</small></td>'});
+  var t=st(rows.filter(function(r){return r.a===a}).map(function(r){return r.r}));h+='<td><b>'+fmt(t,k)+'</b><small> n='+t.n+'</small></td></tr>'});
+ h+='</table><div class="note">Xanh: tốt hơn mức nền ('+fmt(all,k)+'), đỏ: kém hơn. Ô có n nhỏ hơn ngưỡng bị ẩn vì chưa đủ tin cậy.</div></div>';
+ function grp(title,key,vals){var r='<div class="card sc"><h2>'+title+'</h2><table><tr><th>Nhóm</th><th>N</th><th>Thắng</th><th>CI95 thắng</th><th>Kỳ vọng</th><th>PF</th><th>Lift vs nền</th><th>Độ tin cậy</th></tr>';
+  var L=vals.map(function(v){return{v:v,s:st(rows.filter(function(x){return x[key]===v}).map(function(x){return x.r}))}}).sort(function(a,b){return b.s.exp-a.s.exp});
+  L.forEach(function(e){var s=e.s,lift=s.wr-all.wr,sig=s.n>=30?"Khá":s.n>=minn*2?"Trung bình":"Thấp";
+   r+='<tr><td><b>'+e.v+'</b></td><td>'+s.n+'</td><td>'+pc(s.wr)+'</td><td>'+pc(Math.max(0,s.lo))+' – '+pc(Math.min(1,s.hi))+'</td><td class="'+(s.exp>=0?"pos":"neg")+'">'+(s.exp>=0?"+":"")+f2(s.exp)+'R</td><td>'+f2(s.pf)+'</td><td class="'+(lift>=0?"pos":"neg")+'">'+(lift>=0?"+":"")+(lift*100).toFixed(1)+' đ.%</td><td><span class="tag">'+sig+'</span></td></tr>'});
+  return r+'</table></div>'}
+ h+=grp("Xếp hạng theo "+n1,"a",A);if(B.length>1||B[0]!=="Tất cả")h+=grp("Xếp hạng theo "+n2,"b",B);
+ h+='<div class="note">Lift = chênh lệch tỷ lệ thắng của nhóm so với toàn bộ mẫu (điểm phần trăm). CI95 dùng khoảng Wilson. Kết quả chỉ mang tính thống kê, không đảm bảo lợi nhuận tương lai.</div>';
+ o.innerHTML=h}
+$("go").onclick=run;$("metric").onchange=run;$("minn").onchange=run;$("n1").oninput=run;$("n2").oninput=run;
+$("ex").onclick=function(){$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên";run()};
+$("clr").onclick=function(){$("inp").value="";$("out").innerHTML=""};
+$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên";run();
+</script>
+</body>
+</html>
