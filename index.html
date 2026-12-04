@@ -48,7 +48,9 @@ svg text{fill:var(--mu);font-size:10px}
    <div class="card"><h2>1. Nhập dữ liệu</h2>
     <div class="note" style="margin:0 0 6px">Mỗi dòng: <code>tag1, tag2, R</code> (hoặc <code>tag, R</code> hoặc chỉ <code>R</code>). R dương là thắng, R âm là thua.</div>
     <textarea id="inp" spellcheck="false"></textarea>
-    <div class="row"><button class="p" id="go">Phân tích</button><button id="ex">Nạp ví dụ</button><button id="clr">Xóa</button></div></div>
+    <div class="row"><button class="p" id="go">Phân tích</button><button id="ex">Nạp ví dụ</button><button id="clr">Xóa</button></div>
+    <div class="row"><button id="exp">Xuất CSV dữ liệu</button><button id="expr">Xuất CSV kết quả</button><button id="imp">Nhập CSV</button><input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" hidden></div>
+    <div class="note" id="msg">Dữ liệu và tùy chọn tự lưu trong trình duyệt này.</div></div>
    <div class="card"><h2>2. Tùy chọn</h2>
     <label>Chỉ số hiển thị trên statmap</label>
     <select id="metric"><option value="wr">Tỷ lệ thắng</option><option value="exp">Kỳ vọng (R/lệnh)</option><option value="pf">Profit factor</option></select>
@@ -102,10 +104,34 @@ function run(){
  h+=grp("Xếp hạng theo "+n1,"a",A);if(B.length>1||B[0]!=="Tất cả")h+=grp("Xếp hạng theo "+n2,"b",B);
  h+='<div class="note">Lift = chênh lệch tỷ lệ thắng của nhóm so với toàn bộ mẫu (điểm phần trăm). CI95 dùng khoảng Wilson. Kết quả chỉ mang tính thống kê, không đảm bảo lợi nhuận tương lai.</div>';
  o.innerHTML=h}
-$("go").onclick=run;$("metric").onchange=run;$("minn").onchange=run;$("n1").oninput=run;$("n2").oninput=run;
-$("ex").onclick=function(){$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên";run()};
-$("clr").onclick=function(){$("inp").value="";$("out").innerHTML=""};
-$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên";run();
+var KEY="statmap-v1";
+function msg(t){$("msg").textContent=t}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({d:$("inp").value,n1:$("n1").value,n2:$("n2").value,m:$("metric").value,k:$("minn").value}))}catch(e){}}
+function go(){run();persist()}
+function q(x){x=String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
+async function dl(name,text){var b="\ufeff"+text;
+ try{if(window.claude&&claude.use){var d=await claude.use("downloads");if(d){await d.save({filename:name,data:b});msg("Đã lưu "+name);return}}}catch(e){if(e&&e.code==="declined")return}
+ try{var u=URL.createObjectURL(new Blob([b],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000);msg("Đã xuất "+name)}catch(e){msg("Không xuất được file trong chế độ xem này. Hãy mở trang bằng trình duyệt.")}}
+function csvData(){var rows=parse($("inp").value);if(!rows.length)return"";var out=[[$("n1").value,$("n2").value,"R"].map(q).join(",")];rows.forEach(function(r){out.push([r.a,r.b,r.r].map(q).join(","))});return out.join("\r\n")}
+function csvRes(){var rows=parse($("inp").value);if(!rows.length)return"";var n1=$("n1").value,n2=$("n2").value,out=[["Loại",n1,n2,"N","Tỷ lệ thắng","CI95 dưới","CI95 trên","Kỳ vọng R","Profit factor","TB thắng R","TB thua R","Chuỗi thua dài nhất","Max DD R"].map(q).join(",")];
+ function add(t,a,b,rs){var s=st(rs);if(!s)return;out.push([t,a,b,s.n,s.wr.toFixed(4),Math.max(0,s.lo).toFixed(4),Math.min(1,s.hi).toFixed(4),s.exp.toFixed(4),isFinite(s.pf)?s.pf.toFixed(4):"inf",s.aw.toFixed(4),s.al.toFixed(4),s.mls,s.dd.toFixed(4)].map(q).join(","))}
+ var A=uniq(rows.map(function(r){return r.a})),B=uniq(rows.map(function(r){return r.b}));
+ add("Tổng","","",rows.map(function(r){return r.r}));
+ A.forEach(function(a){add("Theo "+n1,a,"",rows.filter(function(r){return r.a===a}).map(function(r){return r.r}))});
+ B.forEach(function(b){add("Theo "+n2,"",b,rows.filter(function(r){return r.b===b}).map(function(r){return r.r}))});
+ A.forEach(function(a){B.forEach(function(b){add("Ô statmap",a,b,rows.filter(function(r){return r.a===a&&r.b===b}).map(function(r){return r.r}))})});
+ return out.join("\r\n")}
+$("go").onclick=go;$("metric").onchange=go;$("minn").onchange=go;$("n1").oninput=go;$("n2").oninput=go;$("inp").oninput=persist;
+$("ex").onclick=function(){$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên";go()};
+$("clr").onclick=function(){$("inp").value="";$("out").innerHTML="";persist()};
+$("exp").onclick=function(){var c=csvData();if(!c){msg("Chưa có dữ liệu để xuất.");return}dl("statmap-du-lieu.csv",c)};
+$("expr").onclick=function(){var c=csvRes();if(!c){msg("Chưa có dữ liệu để xuất.");return}dl("statmap-ket-qua.csv",c)};
+$("imp").onclick=function(){$("file").click()};
+$("file").onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var t=String(rd.result).replace(/^\ufeff/,""),l=t.split(/\r?\n/)[0].split(/[,;\t]+/).map(function(x){return x.replace(/^"|"$/g,"").trim()});
+  if(l.length&&!isFinite(parseFloat(l[l.length-1]))){if(l.length>=3){$("n1").value=l[0];$("n2").value=l[1]}else if(l.length===2)$("n1").value=l[0]}
+  $("inp").value=t;go();msg("Đã nhập "+parse(t).length+" dòng từ "+f.name)};rd.readAsText(f);this.value=""};
+(function(){var ok=false;try{var s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&typeof s.d==="string"){$("inp").value=s.d;$("n1").value=s.n1||"Điều kiện A";$("n2").value=s.n2||"Điều kiện B";$("metric").value=s.m||"wr";$("minn").value=s.k||5;ok=true}}catch(e){}
+ if(!ok){$("inp").value=EX;$("n1").value="Setup";$("n2").value="Phiên"}run()})();
 </script>
 </body>
 </html>
